@@ -683,6 +683,17 @@ handlers["GET /api/student/me"] = async (request, env, user) => {
   return rec ? json(rec) : fail(404, "Your student record was not found. Please ask the admin.");
 };
 
+// One subject, class by class, for the logged-in student only (read when they tap a subject).
+handlers["GET /api/student/subject"] = async (request, env, user) => {
+  const sub = (qs(request, "subject") || "").trim();
+  if (!user.student_id || !sub || sub.length > 40) return json({ rows: [] });
+  const rows = await env.DB.prepare(
+    `SELECT a.date, a.period AS period, m.present AS present FROM att_sessions a JOIN att_marks m ON m.session_id = a.id
+      WHERE a.subject_id = ? AND m.student_id = ? ORDER BY a.date DESC, a.period DESC LIMIT 400`
+  ).bind(sub, user.student_id).all();
+  return json({ rows: rows.results });
+};
+
 handlers["GET /api/student/past"] = async (request, env, user) => {
   if (!user.student_id) return json({ results: [] });
   const rows = await env.DB.prepare(
@@ -814,7 +825,7 @@ const ACCESS = {
     "GET /api/teacher/attendance-history", "GET /api/teacher/summary", "GET /api/teacher/register",
     "GET /api/teacher/marks", "POST /api/teacher/marks", "POST /api/teacher/marks/delete-exam",
   ].map((k) => [k, ["teacher", "coordinator"]])),
-  "GET /api/student/me": ["student"], "GET /api/student/past": ["student"],
+  "GET /api/student/me": ["student"], "GET /api/student/past": ["student"], "GET /api/student/subject": ["student"],
   "GET /api/teacher/register": ["admin", "teacher", "coordinator"],
   "GET /api/enrolment": ["admin", "teacher", "coordinator"],
   "POST /api/enrolment": ["admin", "teacher", "coordinator"],
