@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DIET Serchhip: Student</title><link rel="stylesheet" href="/style.css"></head>
+<title>DIET Serchhip: Student</title><style>@media (prefers-reduced-motion:reduce){.arc{transition:none!important}}</style><link rel="stylesheet" href="/style.css"></head>
 <body>
 <header class="top"><h1>DIET Serchhip</h1><div><span class="who" id="who"></span> <button class="ghost sm" id="out">Log out</button></div></header>
 <main>
@@ -13,7 +13,7 @@
 <section id="t-att">
   <div class="card" id="a-over"></div>
   <div class="card"><h3 style="margin-top:0">By subject</h3><div class="slist" id="a-list"></div>
-    <p class="muted" style="margin-bottom:0">80% attendance is needed. Red means below 80%.</p></div>
+    <p class="muted" style="margin-bottom:0">80% attendance is needed. Green is 80% or more, amber is 75 to 79%, red is below 75%.</p></div>
 </section>
 <section id="t-tt" class="hidden"><div id="tt-box"></div></section>
 <section id="t-past" class="hidden"><div id="p-box"></div></section>
@@ -32,18 +32,28 @@ const st = data.student;
 $("s-name").textContent = st.name;
 $("s-info").textContent = `${st.class} · Roll ${st.rollNo}${st.batch ? " · Batch " + st.batch : ""}`;
 
+// Ring-style percentage indicator, drawn in the browser (no images, no extra requests).
+const ring = (p, size, w, big) => {
+  const r = (size - w) / 2, c = 2 * Math.PI * r, has = p !== null;
+  const col = !has ? "#cbd2db" : p >= 80 ? "var(--ok,#1e8e3e)" : p >= 75 ? "#e08a00" : "var(--danger,#d92d20)";
+  const label = !has ? "–" : big ? p + "%" : Math.floor(p) + "%";
+  return `<span style="position:relative;display:inline-flex;flex:none;width:${size}px;height:${size}px" role="img" aria-label="${has ? p + " percent attendance" : "no classes yet"}">
+    <svg width="${size}" height="${size}" style="transform:rotate(-90deg);display:block"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#e9edf2" stroke-width="${w}"/>${has && p > 0
+      ? `<circle class="arc" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" style="stroke-dasharray:0 ${c};transition:stroke-dasharray .8s ease" data-d="${c * Math.min(p, 100) / 100} ${c}"/>` : ""}</svg>
+    <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${big ? 26 : 11}px;${has ? "" : "color:#98a2b3"}">${label}</span></span>`;
+};
 function drawAtt() {
   const o = data.overall, v = pct(o.present, o.total);
   $("a-over").innerHTML = o.total
-    ? `<div style="display:flex;justify-content:space-between;align-items:baseline"><b>Overall attendance</b><span class="pct" style="font-size:22px"><b style="${v < 80 ? "color:var(--danger)" : ""}">${v}%</b></span></div>
-       <div class="bar ${v < 80 ? "low" : ""}" style="margin:8px 0"><i style="width:${v}%"></i></div>
-       <p class="muted" style="margin:0">${o.present} attended out of ${o.total} classes. ${v >= 80 ? "You meet the 80% requirement." : "You are below the 80% requirement."}</p>`
+    ? `<div style="display:flex;align-items:center;gap:16px">${ring(v, 112, 11, true)}
+        <div><b style="font-size:16px">Overall attendance</b><p class="muted" style="margin:4px 0 0">${o.present} attended out of ${o.total} classes.<br><b style="color:${v >= 80 ? "var(--ok,#1e8e3e)" : "var(--danger,#d92d20)"}">${v >= 80 ? "You meet the 80% requirement." : "You are below the 80% requirement."}</b></p></div></div>`
     : `<b>Overall attendance</b><p class="muted" style="margin:6px 0 0">No classes have been recorded yet.</p>`;
   $("a-list").innerHTML = data.attendance.map((x) => {
     const p = pct(x.present, x.total);
-    return `<div class="srow"><span class="nm">${esc(x.name)}${x.optional ? ` <span class="badge">Optional</span>` : ""}<br><span class="muted">${esc(x.subjectId)}</span></span>
-      <span class="pct">${x.present}/${x.total} <b style="${p !== null && p < 80 ? "color:var(--danger)" : ""}">${p === null ? "-" : p + "%"}</b><div class="bar ${p !== null && p < 80 ? "low" : ""}"><i style="width:${p || 0}%"></i></div></span></div>`;
+    return `<div class="srow" style="display:flex;align-items:center;gap:12px">${ring(p, 54, 6, false)}
+      <span class="nm" style="flex:1"><b style="font-weight:600">${esc(x.name)}</b>${x.optional ? ` <span class="badge">Optional</span>` : ""}<br><span class="muted">${esc(x.subjectId)} &middot; ${x.total ? `${x.present} of ${x.total} classes &middot; ${p}%` : "no classes yet"}</span></span></div>`;
   }).join("") || `<p class="muted">No subjects yet.</p>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll(".arc").forEach((a) => { a.style.strokeDasharray = a.dataset.d; })));
 }
 async function drawTT() {
   const r = await api("/api/timetable?class=" + encodeURIComponent(st.class));
